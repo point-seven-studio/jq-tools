@@ -20,4 +20,5 @@ export {
   type SignedFields,
 } from './sign.js'
 export { parseTimer, parseWhen, parseEvery, nextDue, type Timer } from './timers.js'
+export { ackLines, notchFeed, timerLines, unreadLines, type AckTimes, type NotchFeed, type NotchLine, type NotchOptions } from './notch.js'
 export { ENDINGS, REQUEST_DIGEST_KEY, answerDigest, parseAnswer, parseRuns, requestDigest, summarizeRuns, type Ending, type RunRecord, type RunSummary } from './worker.js'

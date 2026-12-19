@@ -8,12 +8,17 @@
  *   worker [<name>] --cwd DIR [options]     run headless agent runs for a name's mail
  *   approve <request> | deny <request>      answer a run that is waiting
  *   runs [<name>] [--json]                  how the worker's runs ended
+ *   notch [--subjects] [--inbox N] [--acks-from N] [--out FILE | --print]
+ *                                           write short lines about the mailbox to a file
  *
  * Reads and writes files in one mailbox. The one process it starts is the agent tool.
  */
-import { existsSync, mkdirSync, readFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, statSync } from 'fs'
+import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { notchFeed, writeNotchFile, type AckTimes } from './notch.js'
+import { readMailbox } from './read.js'
 import { parseEvery, parseWhen } from './timers.js'
 import { ENDINGS, summarizeRuns } from './worker.js'
 import { addTimer, answerRequest, cancelTimer, deliverDue, listTimers, listWorkers, pass, readRuns, readSigners, readState, takeLock, workerDir, type WorkerOptions } from './worker-run.js'
@@ -166,6 +171,33 @@ function runs(root: string, args: string[]): void {
   }
 }
 
+const list = (s: string | undefined) => (s ?? '').split(',').map((n) => n.trim()).filter(Boolean)
+
+function notch(root: string, args: string[]): void {
+  const { flags, on, rest } = parse(args, ['--inbox', '--acks-from', '--out'], ['--subjects', '--print'])
+  if (rest.length) throw new Error('usage: crosstalk notch [--subjects] [--inbox name,name] [--acks-from name,name] [--out FILE | --print]')
+  const acksFrom = list(flags['--acks-from'])
+  const messages = readMailbox(root)
+  // An ack moves the file into the archive. A move changes the file's change time and
+  // not its modified time, so the change time is when it was acknowledged.
+  const ackedAt: AckTimes = new Map()
+  if (acksFrom.length) {
+    for (const m of messages) {
+      if (!m.acked || !acksFrom.includes(m.from_session)) continue
+      try {
+        ackedAt.set(m.id, statSync(path.join(root, 'archive', m.to_session, m.filename)).ctimeMs)
+      } catch {
+        // Moved again between the listing and now: no line for it.
+      }
+    }
+  }
+  const feed = notchFeed({ messages, timers: listTimers(root), ackedAt, now: Date.now() }, { subjects: on.has('--subjects'), inboxes: list(flags['--inbox']), acksFrom })
+  if (on.has('--print')) return console.log(JSON.stringify(feed, null, 2))
+  const file = flags['--out'] ?? path.join(os.homedir(), '.jq', 'notch', 'crosstalk.json')
+  writeNotchFile(file, feed)
+  console.log(`${feed.lines.length} ${feed.lines.length === 1 ? 'line' : 'lines'} → ${file}`)
+}
+
 async function main(): Promise<void> {
   const [command, root, ...args] = process.argv.slice(2)
   if (!command || !root) throw new Error('usage: worker.mjs <command> <mailbox> ...')
@@ -183,6 +215,7 @@ async function main(): Promise<void> {
   else if (command === 'approve') answer(root, args, 'allow')
   else if (command === 'deny') answer(root, args, 'deny')
   else if (command === 'runs') runs(root, args)
+  else if (command === 'notch') notch(root, args)
   else throw new Error(`unknown command: ${command}`)
 }
 

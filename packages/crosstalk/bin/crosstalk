@@ -19,6 +19,7 @@
 #   crosstalk close <post> --settled-by source|owner|fix|pushback|nobody [-f bodyfile]
 #
 #   crosstalk view [--html FILE | --json]         a local page: waiting, threads, board
+#   crosstalk notch [--subjects] [--print]        short lines for a status display, as a file
 #
 # Mail for later, and a session that is woken by its mail:
 #   crosstalk later <to> "<subject>" --at +2h|+3d|<date> [--every day] [--re <path>] [-f bodyfile]
@@ -50,7 +51,7 @@ PKG="$(cd "$(dirname "$SELF_PATH")/.." && pwd)"
 BOARD="board"
 
 usage() {
-  sed -n '2,38p' "$SELF_PATH" | sed 's/^# \{0,1\}//'
+  sed -n '2,39p' "$SELF_PATH" | sed 's/^# \{0,1\}//'
 }
 
 # ── init ──────────────────────────────────────────────────────────────
@@ -422,7 +423,7 @@ case "${1:-}" in
     echo "acked → archive/$REC/$(basename "$F")"
     after
     ;;
-  later|timers|cancel|due|worker|approve|deny|runs)
+  later|timers|cancel|due|worker|approve|deny|runs|notch)
     command -v node >/dev/null 2>&1 || { echo "$1 needs node" >&2; exit 1; }
     [ -f "$PKG/dist/worker.mjs" ] || { echo "the worker bundle is not built (run: npm run build)" >&2; exit 1; }
     CMD="$1"; shift
