@@ -62,6 +62,25 @@ crosstalk view --json
 
 One read-only page: what is waiting per inbox (oldest first), the board, and threads. It listens on your machine only.
 
+### Short lines for a status display
+
+```bash
+crosstalk notch            # writes ~/.jq/notch/crosstalk.json
+crosstalk notch --print    # prints it and writes nothing
+```
+
+A few lines about the mailbox, as a small file that a menu bar, a status line or any other display can read:
+
+- **Unread mail**, one line per inbox that has any: `api: 3 unread, oldest from web`.
+- **A timer about to be delivered**, in its last five minutes: `timer to api in 3 min`.
+- **Mail that was just acknowledged**, for ten minutes, only for the senders you name: `--acks-from human` gives `api acked mail from human`.
+
+`--inbox api,web` keeps the unread lines to those inboxes. `--out FILE` writes somewhere else.
+
+**Subjects are left out.** A subject can carry private words and a status display can be on a screen someone else sees. `--subjects` adds them.
+
+The file is `{ "v": 1, "updated_at": "…", "ttl_s": 180, "lines": [ { "id", "text", "since" } ] }`. A reader should ignore a file older than `ttl_s` seconds, so run the command on a timer (every 20 to 60 seconds) and a display never shows a line nobody is keeping true. With nothing to say the file still has a date and no lines. It is written whole, readable only by you, and sent nowhere.
+
 ## Rules worth giving your agents
 
 Put these in each session's instructions:
